@@ -4,7 +4,13 @@ import {Book} from './book.model';
 
 @model({
   settings: {
-    mongodb: {collection: 'favourite'}
+    mongodb: {collection: 'favourite'},
+    indexes: {
+      uniqueUserBook: {
+        keys: {userId: 1, bookId: 1},
+        options: {unique: true},
+      },
+    }
   }
 })
 export class Favourite extends Entity {

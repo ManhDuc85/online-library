@@ -15,9 +15,12 @@ import {
   TokenServiceBindings,
   UserServiceBindings,
 } from '@loopback/authentication-jwt';
-import {MongodbDataSource, RedisDataSource} from './datasources';
+import {MongodbDataSource} from './datasources';
 import {JWT_SECRET} from './config';
 import {CacheService} from './services/cache.service';
+import {RedisProvider} from './providers/redis.provider';
+import {RedisBindings} from './keys/redis.key';
+import {CacheInterceptor} from './interceptors/cache.interceptor';
 
 export {ApplicationConfig};
 
@@ -41,8 +44,9 @@ export class OnlineLibraryApplication extends BootMixin(
     this.bind(TokenServiceBindings.TOKEN_SECRET).to(JWT_SECRET);
 
     this.dataSource(MongodbDataSource, UserServiceBindings.DATASOURCE_NAME);
-    this.dataSource(RedisDataSource);
-    this.bind('services.CacheService').toClass(CacheService);
+    this.service(CacheService);
+    this.bind(RedisBindings.CLIENT).toProvider(RedisProvider);
+    this.bind('interceptors.CacheInterceptor').toProvider(CacheInterceptor);
 
     this.projectRoot = __dirname;
     this.bootOptions = {

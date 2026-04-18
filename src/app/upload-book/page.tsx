@@ -5,6 +5,7 @@ import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import api from 'services/api.service';
 import {CacheService} from 'services/cache.service';
+import {useAuthGuard} from 'hooks/useAuthGuard';
 
 export default function UploadBook() {
   const router = useRouter();
@@ -18,28 +19,7 @@ export default function UploadBook() {
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      router.push('/login');
-      return;
-    }
-
-    const tokenState = async () => {
-      try {
-        const response = await api.get('user/me');
-      } catch (err: any) {
-        if (err.response?.status === 401) {
-          localStorage.removeItem('token');
-          router.push('/login');
-        } else {
-          console.error("Upload book is unavailable at the moment", err);
-        }
-      }
-    }
-
-    tokenState();
-  }, [router]);
+  const isAuth = useAuthGuard();
 
   const uploadToCloudinary = async (file: File, resourceType: 'image' | 'raw') => {
 
@@ -91,7 +71,7 @@ export default function UploadBook() {
         coverUrl: coverUrl,
         fileUrl: fileUrl
       });
-
+      console.log('here');
       setSuccessMessage('Book and files uploaded successfully!');
       router.push('/');
 

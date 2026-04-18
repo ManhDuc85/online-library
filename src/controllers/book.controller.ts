@@ -1,17 +1,16 @@
 import {inject} from '@loopback/core';
-import {repository} from '@loopback/repository';
+import {Filter, repository} from '@loopback/repository';
 import {get, getModelSchemaRef, param} from '@loopback/rest';
 import {v2 as cloudinary} from 'cloudinary';
 import {Book} from '../models';
 import {BookRepository} from '../repositories';
 import {CacheService} from '../services/cache.service';
+import {cacheable} from '../decorators/cacheable.decorator';
 
 export class BookController {
   constructor(
     @repository(BookRepository)
     private bookRepository: BookRepository,
-    @inject('services.CacheService')
-    private cacheService: CacheService,
   ) { }
 
   @get('/books/{id}', {
@@ -32,85 +31,36 @@ export class BookController {
     return this.bookRepository.findById(id);
   }
 
+  @cacheable(['q', 'page'], {
+    ttl: 3600,
+    prefix: 'search:books',
+  })
   @get('/books/search')
   async searchBooks(
     @param.query.string('q') searchTerm: string,
     @param.query.number('page') page: number,
   ): Promise<Book[]> {
-
     const normalizedSearch = searchTerm.trim().toLowerCase();
-
-    const cacheKey = normalizedSearch !== "" ? `search:books:${normalizedSearch}:${page}` : `search:books:default:${page}`;
-
-    try {
-      const cachedData = await this.cacheService.get<Book[]>(cacheKey);
-
-      if (cachedData) {
-        console.log(`CACHE HIT for "${normalizedSearch}", page; "${page}"`);
-        return cachedData;
-      }
-
-      console.log(`CACHE MISS for "${normalizedSearch}", page; "${page}". Querying MongoDB...`);
-
-      const limit = 8;
-      const skipCount = (page - 1) * limit;
-
-      if (normalizedSearch !== "") {
-        const searchRegex = new RegExp(`.*${normalizedSearch}.*`, 'i');
-
-        const booksFromDb = await this.bookRepository.find({
-          where: {
-            or: [
-              {title: {regexp: searchRegex}},
-              {author: {regexp: searchRegex}}
-            ]
-          },
-          limit: limit,
-          skip: skipCount,
-          order: ['title ASC'],
-        });
-
-        await this.cacheService.set(cacheKey, booksFromDb, 3600); // data exists for 1 hour
-
-        return booksFromDb;
-      } else {
-        const booksFromDb = await this.bookRepository.find({
-          limit: limit,
-          skip: skipCount,
-          order: ['title ASC'],
-        });
-        await this.cacheService.set(cacheKey, booksFromDb, 3600); // data exists for 1 hour
-
-        return booksFromDb;
-      }
-    } catch (err) {
-      console.error("Redis Error:", err);
-
-      const limit = 8;
-      const skipCount = (page - 1) * limit;
-
-      if (normalizedSearch !== "") {
-        const searchRegex = new RegExp(`.*${normalizedSearch}.*`, 'i');
-
-        return this.bookRepository.find({
-          where: {
-            or: [
-              {title: {regexp: searchRegex}},
-              {author: {regexp: searchRegex}}
-            ]
-          },
-          limit: limit,
-          skip: skipCount,
-          order: ['title ASC'],
-        });
-      } else {
-        return this.bookRepository.find({
-          limit: limit,
-          skip: skipCount,
-          order: ['title ASC'],
-        });
+    const limit = 8;
+    const skipCount = (page - 1) * limit;
+    const searchRegex = new RegExp(`.*${normalizedSearch}.*`, 'i');
+    console.log(`Missed, query...${normalizedSearch}`);
+    const queryCondition: Filter<Book> = {
+      limit: limit,
+      skip: skipCount,
+      order: ['title ASC'],
+    };
+    if (normalizedSearch !== "default") {
+      queryCondition.where = {
+        or: [
+          {title: {regexp: searchRegex}},
+          {author: {regexp: searchRegex}}
+        ]
       }
     }
+    const booksFromDb = await this.bookRepository.find(queryCondition);
+
+    return booksFromDb;
   }
 
 

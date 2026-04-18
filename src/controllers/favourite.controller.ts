@@ -19,25 +19,26 @@ import {
 import {
   User,
   Favourite,
+  Book,
 } from '../models';
-import {UserRepository} from '../repositories';
+import {FavouriteRepository} from '../repositories';
 import {authenticate} from '@loopback/authentication';
 import {SecurityBindings, UserProfile, securityId} from '@loopback/security';
 import {inject} from '@loopback/core';
 
-export class UserFavouriteController {
+export class FavouriteController {
   constructor(
-    @repository(UserRepository) protected userRepository: UserRepository,
+    @repository(FavouriteRepository) protected favouriteRepository: FavouriteRepository,
   ) { }
 
   @authenticate('jwt')
-  @get('/users/favourites', {
+  @get('/favourites', {
     responses: {
       '200': {
         description: 'Get user favourite book',
         content: {
           'application/json': {
-            schema: {type: 'array', items: getModelSchemaRef(Favourite)},
+            schema: {type: 'array', items: getModelSchemaRef(Favourite, {includeRelations: true})},
           },
         },
       },
@@ -45,14 +46,18 @@ export class UserFavouriteController {
   })
   async find(
     @inject(SecurityBindings.USER) currentUserProfile: UserProfile,
-    @param.query.object('filter') filter?: Filter<Favourite>,
   ): Promise<Favourite[]> {
     const userId = currentUserProfile[securityId];
-    return this.userRepository.favourites(userId).find(filter);
+    const filter: Filter<Favourite> = {
+      where: {userId: userId},
+      limit: 8,
+      include: [{relation: 'book'}],
+    }
+    return this.favouriteRepository.find(filter);
   }
 
   @authenticate('jwt')
-  @post('/users/favourites')
+  @post('/favourites')
   @response(200, {
     description: 'Toggle Favourite ',
     content: {
@@ -83,18 +88,26 @@ export class UserFavouriteController {
 
     const userId = currentUserProfile[securityId];
     const bookId = favourite.bookId;
+    const filter: Filter<Favourite> = {
+      where: {
+        and: [
+          {bookId: bookId},
+          {userId: userId}
+        ]
+      }
+    }
 
-    const existingFav = await this.userRepository.favourites(userId).find({
-      where: {bookId: bookId}
-    });
+    const existingFav = await this.favouriteRepository.findOne(filter);
 
-    if (existingFav.length > 0) {
-      await this.userRepository.favourites(userId).delete({bookId: bookId});
+    if (existingFav) {
+      await this.favouriteRepository.deleteById(existingFav.id);
       return {action: 'removed'};
     } else {
-      const newFav = await this.userRepository.favourites(userId).create(favourite);
+      const newFav = await this.favouriteRepository.create({
+        userId: userId,
+        bookId: bookId
+      });
       return {action: 'added', data: newFav};
     }
   }
-
 }

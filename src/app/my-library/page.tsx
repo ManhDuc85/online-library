@@ -5,6 +5,7 @@ import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import api from 'services/api.service';
+import {useAuthGuard} from 'hooks/useAuthGuard';
 
 interface Book {
   id: string;
@@ -18,6 +19,8 @@ export default function MyLibraryPage() {
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState('');
+
+  const isAuth = useAuthGuard();
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -37,18 +40,9 @@ export default function MyLibraryPage() {
 
     const fetchMyBooks = async () => {
       try {
-        const response = await api.get('/users/favourites', {
-          params: {
-            filter: '{"include":[{"relation":"book"}]}'
-          }
-        });
-
-        if (response.data.length > 0 && response.data[0].book) {
-          const unwrappedBooks = response.data.map((fav: any) => fav.book);
-          setBooks(unwrappedBooks);
-        } else {
-          setBooks(response.data);
-        }
+        const response = await api.get('/favourites');
+        const favouritedBooks = response.data.filter((fav: any) => fav.book != null).map((fav: any) => fav.book);
+        setBooks(favouritedBooks);
 
       } catch (err: any) {
         if (err.response?.status === 401) {

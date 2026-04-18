@@ -1,26 +1,62 @@
-import {inject} from '@loopback/core';
-import {RedisDataSource} from '../datasources';
+import {inject, injectable, BindingScope} from '@loopback/core';
+import Redis from 'ioredis';
+import {RedisBindings} from '../keys/redis.key';
 
+@injectable({scope: BindingScope.SINGLETON})
 export class CacheService {
   constructor(
-    @inject('datasources.redis')
-    private redisDataSource: RedisDataSource,
+    @inject(RedisBindings.CLIENT)
+    private redis: Redis,
   ) { }
 
   async get<T>(key: string): Promise<T | null> {
-    const value = await this.redisDataSource.execute('get', [key]) as string | null;
+    const value = await this.redis.get(key);
+
     if (!value) return null;
-    return JSON.parse(value) as T;
+
+    try {
+      return JSON.parse(value) as T;
+    } catch {
+      return null;
+    }
   }
 
-  async set<T>(key: string, value: T, ttlInSeconds = 3600): Promise<void> {
-    await this.redisDataSource.execute(
-      'set',
-      [key, JSON.stringify(value), 'EX', ttlInSeconds],
-    );
+  async set<T>(
+    key: string,
+    value: T,
+    ttlInSeconds?: number,
+  ): Promise<void> {
+    const payload = JSON.stringify(value);
+
+    if (ttlInSeconds) {
+      await this.redis.set(key, payload, 'EX', ttlInSeconds);
+    } else {
+      await this.redis.set(key, payload);
+    }
   }
 
-  async flushDB() {
-    await this.redisDataSource.execute('flushdb', []);
+  async delete(key: string): Promise<void> {
+    await this.redis.del(key);
+  }
+
+  async deleteByPattern(pattern: string): Promise<void> {
+    let cursor = '0';
+
+    do {
+      const [nextCursor, keys] = await this.redis.scan(
+        cursor,
+        'MATCH',
+        pattern,
+        'COUNT',
+        100,
+      );
+
+      cursor = nextCursor;
+
+      if (keys.length > 0) {
+        await this.redis.del(...keys);
+      }
+
+    } while (cursor !== '0');
   }
 }

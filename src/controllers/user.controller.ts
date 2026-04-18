@@ -18,7 +18,7 @@ import {
   response,
   HttpErrors,
 } from '@loopback/rest';
-import {User} from '../models';
+import {Book, User} from '../models';
 import {UserRepository} from '../repositories';
 import * as bcrypt from 'bcryptjs';
 import * as jwt from 'jsonwebtoken';
@@ -26,11 +26,14 @@ import {authenticate} from '@loopback/authentication';
 import {SecurityBindings, UserProfile, securityId} from '@loopback/security';
 import {inject} from '@loopback/core';
 import {JWT_SECRET} from '../config';
+import {CacheService} from '../services/cache.service';
 
 export class UserController {
   constructor(
     @repository(UserRepository)
     public userRepository: UserRepository,
+    @inject('services.CacheService')
+    private cacheService: CacheService,
   ) { }
 
   @post('/users/login')
@@ -131,38 +134,31 @@ export class UserController {
   }
 
   @authenticate('jwt')
-  @get('/user/me')
-  @response(200, {
-    description: 'Who am i?',
+  @post('/users/upload', {
+    responses: {
+      '200': {
+        description: 'User upload book',
+        content: {'application/json': {schema: getModelSchemaRef(Book)}},
+      },
+    },
   })
-  async isMe(
-  ): Promise<any> {
-    return;
-  }
-
-  @patch('/users/{id}')
-  @response(204, {
-    description: 'User PATCH success',
-  })
-  async updateById(
-    @param.path.string('id') id: string,
+  async upload(
+    @inject(SecurityBindings.USER) currentUserProfile: UserProfile,
     @requestBody({
       content: {
         'application/json': {
-          schema: getModelSchemaRef(User, {partial: true}),
+          schema: getModelSchemaRef(Book, {
+            title: 'NewBookInUser',
+            exclude: ['id', 'userId'],
+          }),
         },
       },
-    })
-    user: User,
-  ): Promise<void> {
-    await this.userRepository.updateById(id, user);
-  }
+    }) book: Omit<Book, 'id'>,
+  ): Promise<Book> {
 
-  @del('/users/{id}')
-  @response(204, {
-    description: 'User DELETE success',
-  })
-  async deleteById(@param.path.string('id') id: string): Promise<void> {
-    await this.userRepository.deleteById(id);
+    await this.cacheService.deleteByPattern('search:books:*');
+
+    const userId = currentUserProfile[securityId];
+    return this.userRepository.books(userId).create(book);
   }
 }
