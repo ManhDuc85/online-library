@@ -4,12 +4,13 @@ import type {NextRequest} from 'next/server';
 
 const protectedRoutes = ['/upload-book', '/my-library', '/dashboard'];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const isProtectedRoute = protectedRoutes.some(route =>
     request.nextUrl.pathname.startsWith(route)
   );
 
   if (isProtectedRoute) {
+    console.log('Access protected route!!');
     const refreshToken = request.cookies.get('refreshToken')?.value;
 
     const session = verifyToken(refreshToken);

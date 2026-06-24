@@ -58,7 +58,7 @@ export default function UploadBook() {
       }
 
       if (contentFile) {
-        fileUrl = await uploadToCloudinary(contentFile, 'raw');
+        fileUrl = await uploadToCloudinary(contentFile, 'image');
       }
 
       await api.post('/users/upload', {
