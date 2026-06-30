@@ -5,10 +5,10 @@ const tslib_1 = require("tslib");
 const repository_1 = require("@loopback/repository");
 const rest_1 = require("@loopback/rest");
 const cloudinary_1 = require("cloudinary");
-const models_1 = require("../models");
-const repositories_1 = require("../repositories");
 const cacheable_decorator_1 = require("../decorators/cacheable.decorator");
 const monitorView_decorator_1 = require("../decorators/monitorView.decorator");
+const models_1 = require("../models");
+const repositories_1 = require("../repositories");
 let BookController = class BookController {
     constructor(bookRepository) {
         this.bookRepository = bookRepository;
@@ -45,10 +45,10 @@ let BookController = class BookController {
             throw new Error('No file found for this book');
         }
         const urlParts = book.fileUrl.split('/');
-        const fileName = urlParts[urlParts.length - 1]; // "xyz.pdf"
+        const fileName = urlParts[urlParts.length - 1].split('.')[0]; // "xyz split pdf"
         const publicId = `library_books/${fileName}`;
         const signedUrl = cloudinary_1.v2.utils.private_download_url(publicId, 'pdf', {
-            resource_type: 'raw',
+            resource_type: 'image',
             type: 'upload',
             expires_at: Math.floor(Date.now() / 1000) + (60 * 10),
             attachment: true

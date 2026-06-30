@@ -1,10 +1,10 @@
 import {Filter, repository} from '@loopback/repository';
 import {get, getModelSchemaRef, param} from '@loopback/rest';
 import {v2 as cloudinary} from 'cloudinary';
-import {Book} from '../models';
-import {BookRepository} from '../repositories';
 import {cacheable} from '../decorators/cacheable.decorator';
 import {monitorView} from '../decorators/monitorView.decorator';
+import {Book} from '../models';
+import {BookRepository} from '../repositories';
 
 export class BookController {
   constructor(
@@ -76,15 +76,14 @@ export class BookController {
     }
 
     const urlParts = book.fileUrl.split('/');
-    const fileName = urlParts[urlParts.length - 1]; // "xyz.pdf"
-
+    const fileName = urlParts[urlParts.length - 1].split('.')[0]; // "xyz split pdf"
     const publicId = `library_books/${fileName}`;
 
     const signedUrl = cloudinary.utils.private_download_url(
       publicId,
       'pdf',
       {
-        resource_type: 'raw',
+        resource_type: 'image',
         type: 'upload',
         expires_at: Math.floor(Date.now() / 1000) + (60 * 10), // 10 minutes from now
         attachment: true

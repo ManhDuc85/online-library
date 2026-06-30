@@ -6,7 +6,6 @@ const rest_1 = require("@loopback/rest");
 const cloudinary_1 = require("cloudinary");
 const config_1 = require("../config");
 const authentication_1 = require("@loopback/authentication");
-// In a real app, you would put these in a .env file!
 cloudinary_1.v2.config({
     cloud_name: config_1.CLOUDINARY_NAME,
     api_key: config_1.CLOUDINARY_KEY,
@@ -20,7 +19,6 @@ class CloudinaryController {
             folder: 'library_books',
         };
         const signature = cloudinary_1.v2.utils.api_sign_request(paramsToSign, cloudinary_1.v2.config().api_secret);
-        // 4. Return the signature and timestamp to the Next.js frontend
         return {
             timestamp,
             signature,
@@ -33,23 +31,19 @@ class CloudinaryController {
             throw new rest_1.HttpErrors.BadRequest('fileUrl query parameter is required');
         }
         try {
-            // 1. Split the URL
             const urlParts = fileUrl.split('/upload/');
             if (urlParts.length !== 2)
                 throw new Error('Invalid Cloudinary URL format');
-            const pathPart = urlParts[1]; // e.g., "v1782271371/library_books/ny06...xqr.pdf"
-            // 2. Extract the exact version number and the public ID
+            const pathPart = urlParts[1];
             const versionMatch = pathPart.match(/^v(\d+)\//);
             const version = versionMatch ? versionMatch[1] : undefined;
-            // Remove the version tag from the string to get the pure public ID + extension
             const publicIdWithExtension = pathPart.replace(/^v\d+\//, '');
-            // 3. Generate the Signed Delivery URL
             const signedUrl = cloudinary_1.v2.utils.url(publicIdWithExtension, {
                 secure: true,
                 sign_url: true,
                 resource_type: 'image',
                 version: version,
-                analytics: false // FIX 2: Disable the SDK tracking param that breaks signatures
+                analytics: false
             });
             return { url: signedUrl };
         }
